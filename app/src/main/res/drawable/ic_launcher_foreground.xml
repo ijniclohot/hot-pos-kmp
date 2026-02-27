@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Chili pepper body (curved red shape) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M62,32 C58,28 50,27 46,30 C42,33 38,40 36,48 C34,56 34,65 38,72 C42,79 48,82 52,80 C56,78 60,72 62,64 C64,56 66,44 64,38 C63.5,35 63,33 62,32z" />
+
+    <!-- Chili pepper highlight (lighter stripe) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.5"
+        android:pathData="M56,36 C54,34 50,34 48,36 C46,38 44,44 43,50 C42,56 42,62 44,66 C45,68 47,69 48,68 C50,66 52,60 53,54 C54,48 55.5,40 56,36z" />
+
+    <!-- Chili stem (green) -->
+    <path
+        android:fillColor="#C8E6C9"
+        android:pathData="M60,32 C58,28 56,24 58,20 C60,16 64,14 66,16 C68,18 66,22 64,26 C62.5,29 61,31 60,32z" />
+
+    <!-- Small flame accent left -->
+    <path
+        android:fillColor="#FFD54F"
+        android:fillAlpha="0.9"
+        android:pathData="M38,76 C36,72 33,74 34,78 C35,82 38,84 39,81 C40,79 39,77 38,76z" />
+
+    <!-- Small flame accent right -->
+    <path
+        android:fillColor="#FFD54F"
+        android:fillAlpha="0.9"
+        android:pathData="M68,42 C70,38 73,40 72,44 C71,48 68,50 67,47 C66,45 67,43 68,42z" />
+
+    <!-- "H" letter for Hot Pos branding -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.9"
+        android:pathData="M72,62 L72,78 L75,78 L75,72 L81,72 L81,78 L84,78 L84,62 L81,62 L81,69 L75,69 L75,62z" />
+</vector>
