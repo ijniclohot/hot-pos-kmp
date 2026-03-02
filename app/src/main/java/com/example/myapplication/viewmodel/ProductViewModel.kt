@@ -14,9 +14,11 @@ import kotlinx.coroutines.launch
 data class ProductUiState(
     val products: List<ProductEntity> = emptyList(),
     val isLoading: Boolean = false,
+    val isSaving: Boolean = false,
     val errorMessage: String? = null,
     val selectedProduct: ProductEntity? = null,
-    val searchQuery: String = ""
+    val searchQuery: String = "",
+    val lastCreatedProductId: Long? = null
 )
 
 class ProductViewModel(private val productRepository: ProductRepository) : ViewModel() {
@@ -88,26 +90,34 @@ class ProductViewModel(private val productRepository: ProductRepository) : ViewM
 
     fun addProduct(product: ProductEntity) {
         viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isSaving = true, errorMessage = null)
             try {
                 val result = productRepository.addProduct(product)
                 when (result) {
                     is ApiResult.Success -> {
+                        _uiState.value = _uiState.value.copy(isSaving = false)
                         loadProducts()
-                        _uiState.value = _uiState.value.copy(errorMessage = "Product added successfully")
+                        _uiState.value = _uiState.value.copy(
+                            errorMessage = "Product added successfully",
+                            lastCreatedProductId = result.data.id
+                        )
                     }
                     is ApiResult.Error -> {
                         _uiState.value = _uiState.value.copy(
+                            isSaving = false,
                             errorMessage = "Failed to add product: ${result.message}"
                         )
                     }
                     is ApiResult.Exception -> {
                         _uiState.value = _uiState.value.copy(
+                            isSaving = false,
                             errorMessage = "Failed to add product: ${result.throwable.message}"
                         )
                     }
                 }
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
+                    isSaving = false,
                     errorMessage = "Failed to add product: ${e.message}"
                 )
             }
@@ -116,26 +126,31 @@ class ProductViewModel(private val productRepository: ProductRepository) : ViewM
 
     fun updateProduct(product: ProductEntity) {
         viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isSaving = true, errorMessage = null)
             try {
                 val result = productRepository.updateProduct(product)
                 when (result) {
                     is ApiResult.Success -> {
+                        _uiState.value = _uiState.value.copy(isSaving = false)
                         loadProducts()
                         _uiState.value = _uiState.value.copy(errorMessage = "Product updated successfully")
                     }
                     is ApiResult.Error -> {
                         _uiState.value = _uiState.value.copy(
+                            isSaving = false,
                             errorMessage = "Failed to update product: ${result.message}"
                         )
                     }
                     is ApiResult.Exception -> {
                         _uiState.value = _uiState.value.copy(
+                            isSaving = false,
                             errorMessage = "Failed to update product: ${result.throwable.message}"
                         )
                     }
                 }
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
+                    isSaving = false,
                     errorMessage = "Failed to update product: ${e.message}"
                 )
             }
@@ -176,5 +191,9 @@ class ProductViewModel(private val productRepository: ProductRepository) : ViewM
 
     fun clearError() {
         _uiState.value = _uiState.value.copy(errorMessage = null)
+    }
+
+    fun clearLastCreatedProductId() {
+        _uiState.value = _uiState.value.copy(lastCreatedProductId = null)
     }
 }

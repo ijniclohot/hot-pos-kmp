@@ -1,6 +1,7 @@
 package com.example.myapplication.data.network
 
 import com.example.myapplication.data.network.api.AuthApiService
+import com.example.myapplication.data.network.api.InventoryApiService
 import com.example.myapplication.data.network.api.OrderApiService
 import com.example.myapplication.data.network.api.ProductApiService
 import com.example.myapplication.data.network.interceptor.AuthInterceptor
@@ -52,5 +53,9 @@ object NetworkModule {
 
     val orderApiService: OrderApiService by lazy {
         retrofit.create(OrderApiService::class.java)
+    }
+
+    val inventoryApiService: InventoryApiService by lazy {
+        retrofit.create(InventoryApiService::class.java)
     }
 }

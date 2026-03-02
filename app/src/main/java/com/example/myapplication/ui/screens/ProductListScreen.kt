@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,6 +58,7 @@ fun ProductListScreen(
     viewModel: ProductViewModel,
     onAddProductClick: () -> Unit,
     onEditProductClick: (ProductEntity) -> Unit,
+    onEditProductOptionClick: (ProductEntity) -> Unit = {},
     onCartClick: () -> Unit,
     onHomeClick: () -> Unit
 ) {
@@ -211,7 +213,8 @@ fun ProductListScreen(
                         items(uiState.products) { product ->
                             ProductCard(
                                 product = product,
-                                onEditClick = onEditProductClick
+                                onEditClick = onEditProductClick,
+                                onEditOptionClick = onEditProductOptionClick
                             )
                         }
                         item {
@@ -253,7 +256,8 @@ fun ProductListScreen(
 @Composable
 private fun ProductCard(
     product: ProductEntity,
-    onEditClick: (ProductEntity) -> Unit
+    onEditClick: (ProductEntity) -> Unit,
+    onEditOptionClick: (ProductEntity) -> Unit
 ) {
     Card(
         modifier = Modifier
@@ -320,20 +324,38 @@ private fun ProductCard(
                     color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    IconButton(
-                        onClick = { onEditClick(product) },
-                        modifier = Modifier.size(36.dp)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer
                     ) {
-                        Icon(
-                            Icons.Filled.Edit,
-                            contentDescription = "Edit",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        IconButton(
+                            onClick = { onEditOptionClick(product) },
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                Icons.Filled.Settings,
+                                contentDescription = "Edit Product Option",
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        IconButton(
+                            onClick = { onEditClick(product) },
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                Icons.Filled.Edit,
+                                contentDescription = "Edit",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }

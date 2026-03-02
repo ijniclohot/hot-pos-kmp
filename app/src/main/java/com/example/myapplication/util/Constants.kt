@@ -20,6 +20,8 @@ object Constants {
     const val ROUTE_ORDER_DETAIL = "order_detail/{orderId}"
     const val ROUTE_CHECKOUT = "checkout"
     const val ROUTE_INVOICE = "invoice/{orderId}"
+    const val ROUTE_INVENTORY = "inventory"
+    const val ROUTE_PRODUCT_OPTIONS = "product_options/{productId}"
 
     // Order Status
     const val ORDER_STATUS_PENDING = "PENDING"

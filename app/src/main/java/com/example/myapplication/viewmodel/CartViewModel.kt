@@ -6,6 +6,10 @@ import com.example.myapplication.data.entities.OrderEntity
 import com.example.myapplication.data.entities.OrderItemEntity
 import com.example.myapplication.data.entities.ProductEntity
 import com.example.myapplication.data.network.ApiResult
+import com.example.myapplication.data.network.model.OptionChoiceDto
+import com.example.myapplication.data.network.model.OptionGroupDto
+import com.example.myapplication.data.network.model.OrderDto
+import com.example.myapplication.data.network.model.OrderItemDto
 import com.example.myapplication.data.repository.OrderRepository
 import com.example.myapplication.data.repository.ProductRepository
 import com.example.myapplication.util.Constants
@@ -14,11 +18,26 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+data class SelectedChoice(
+    val groupId: Long,
+    val groupName: String,
+    val choiceId: Long,
+    val choiceName: String,
+    val extraPrice: Double
+)
+
 data class CartItem(
     val product: ProductEntity,
     val quantity: Int,
-    val lineTotal: Double
-)
+    val lineTotal: Double,
+    val selectedChoices: List<SelectedChoice> = emptyList()
+) {
+    val unitPrice: Double
+        get() = product.price + selectedChoices.sumOf { it.extraPrice }
+
+    val optionsSummary: String
+        get() = if (selectedChoices.isEmpty()) "" else selectedChoices.joinToString(", ") { it.choiceName }
+}
 
 data class CartUiState(
     val cartItems: List<CartItem> = emptyList(),
@@ -29,8 +48,17 @@ data class CartUiState(
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val lastOrderNumber: String? = null,
+    val orderSuccessMessage: String? = null,
     val paymentMethod: String = Constants.PAYMENT_CASH,
-    val customerName: String = ""
+    val customerName: String = "",
+    // Option selection state
+    val showOptionDialog: Boolean = false,
+    val optionDialogProduct: ProductEntity? = null,
+    val optionGroups: List<OptionGroupDto> = emptyList(),
+    val isLoadingOptions: Boolean = false,
+    // Server response after checkout — used for invoice with server-calculated prices
+    val lastCreatedOrderDto: OrderDto? = null,
+    val lastProductNames: Map<Long, String> = emptyMap()
 )
 
 class CartViewModel(
@@ -41,24 +69,90 @@ class CartViewModel(
     private val _uiState = MutableStateFlow(CartUiState())
     val uiState: StateFlow<CartUiState> = _uiState.asStateFlow()
 
-    fun addItemToCart(product: ProductEntity, quantity: Int = 1) {
+    fun requestAddToCart(product: ProductEntity) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                isLoadingOptions = true,
+                showOptionDialog = false,
+                optionDialogProduct = product,
+                optionGroups = emptyList()
+            )
+            val result = productRepository.getProductOptions(product.id)
+            when (result) {
+                is ApiResult.Success -> {
+                    val groups = result.data
+                    if (groups.isNotEmpty()) {
+                        _uiState.value = _uiState.value.copy(
+                            isLoadingOptions = false,
+                            showOptionDialog = true,
+                            optionGroups = groups
+                        )
+                    } else {
+                        // No options, add directly
+                        _uiState.value = _uiState.value.copy(
+                            isLoadingOptions = false,
+                            optionDialogProduct = null
+                        )
+                        addItemToCart(product, 1, emptyList())
+                    }
+                }
+                is ApiResult.Error, is ApiResult.Exception -> {
+                    // On error fetching options, add without options
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingOptions = false,
+                        optionDialogProduct = null
+                    )
+                    addItemToCart(product, 1, emptyList())
+                }
+            }
+        }
+    }
+
+    fun dismissOptionDialog() {
+        _uiState.value = _uiState.value.copy(
+            showOptionDialog = false,
+            optionDialogProduct = null,
+            optionGroups = emptyList()
+        )
+    }
+
+    fun confirmOptionsAndAdd(product: ProductEntity, selectedChoices: List<SelectedChoice>) {
+        _uiState.value = _uiState.value.copy(
+            showOptionDialog = false,
+            optionDialogProduct = null,
+            optionGroups = emptyList()
+        )
+        addItemToCart(product, 1, selectedChoices)
+    }
+
+    fun addItemToCart(product: ProductEntity, quantity: Int = 1, selectedChoices: List<SelectedChoice> = emptyList()) {
         val currentItems = _uiState.value.cartItems.toMutableList()
-        val existingItem = currentItems.find { it.product.id == product.id }
+        val choiceIds = selectedChoices.map { it.choiceId }.sorted()
+
+        // Find existing item with same product AND same options
+        val existingItem = currentItems.find { item ->
+            item.product.id == product.id &&
+                item.selectedChoices.map { it.choiceId }.sorted() == choiceIds
+        }
 
         if (existingItem != null) {
             currentItems.remove(existingItem)
+            val newQty = existingItem.quantity + quantity
+            val unitPrice = product.price + selectedChoices.sumOf { it.extraPrice }
             currentItems.add(
                 existingItem.copy(
-                    quantity = existingItem.quantity + quantity,
-                    lineTotal = (existingItem.quantity + quantity) * product.price
+                    quantity = newQty,
+                    lineTotal = newQty * unitPrice
                 )
             )
         } else {
+            val unitPrice = product.price + selectedChoices.sumOf { it.extraPrice }
             currentItems.add(
                 CartItem(
                     product = product,
                     quantity = quantity,
-                    lineTotal = quantity * product.price
+                    lineTotal = quantity * unitPrice,
+                    selectedChoices = selectedChoices
                 )
             )
         }
@@ -66,29 +160,37 @@ class CartViewModel(
         updateCartState(currentItems)
     }
 
-    fun updateCartItemQuantity(productId: Long, quantity: Int) {
+    fun updateCartItemQuantity(productId: Long, choiceIds: List<Long>, quantity: Int) {
         if (quantity <= 0) {
-            removeFromCart(productId)
+            removeFromCart(productId, choiceIds)
             return
         }
 
         val currentItems = _uiState.value.cartItems.toMutableList()
-        val item = currentItems.find { it.product.id == productId }
+        val sortedIds = choiceIds.sorted()
+        val item = currentItems.find { cartItem ->
+            cartItem.product.id == productId &&
+                cartItem.selectedChoices.map { it.choiceId }.sorted() == sortedIds
+        }
 
         if (item != null) {
             currentItems.remove(item)
             currentItems.add(
                 item.copy(
                     quantity = quantity,
-                    lineTotal = quantity * item.product.price
+                    lineTotal = quantity * item.unitPrice
                 )
             )
             updateCartState(currentItems)
         }
     }
 
-    fun removeFromCart(productId: Long) {
-        val currentItems = _uiState.value.cartItems.filter { it.product.id != productId }
+    fun removeFromCart(productId: Long, choiceIds: List<Long> = emptyList()) {
+        val sortedIds = choiceIds.sorted()
+        val currentItems = _uiState.value.cartItems.filter { cartItem ->
+            !(cartItem.product.id == productId &&
+                cartItem.selectedChoices.map { it.choiceId }.sorted() == sortedIds)
+        }
         updateCartState(currentItems)
     }
 
@@ -131,32 +233,47 @@ class CartViewModel(
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
             try {
                 val customerNameForOrder = _uiState.value.customerName.ifBlank { "Walk-in Customer" }
+                // Per CREATE_ORDER_BUSINESS_FLOW: don't send totalAmount—server calculates it
                 val order = OrderEntity(
                     orderNumber = "",
                     customerName = customerNameForOrder,
-                    totalAmount = _uiState.value.totalAmount,
+                    totalAmount = 0.0,
                     taxAmount = _uiState.value.taxAmount,
                     discountAmount = _uiState.value.discountAmount,
                     orderStatus = Constants.ORDER_STATUS_COMPLETED,
                     paymentMethod = _uiState.value.paymentMethod
                 )
 
+                // Only productId and quantity needed; unitPrice/lineTotal are NOT sent
                 val orderItems = _uiState.value.cartItems.map { cartItem ->
                     OrderItemEntity(
                         orderId = 0,
                         productId = cartItem.product.id,
                         quantity = cartItem.quantity,
-                        unitPrice = cartItem.product.price,
-                        lineTotal = cartItem.lineTotal
+                        unitPrice = 0.0,
+                        lineTotal = 0.0
                     )
                 }
 
-                val result = orderRepository.createOrder(order, orderItems)
+                val choiceIdsMap = _uiState.value.cartItems.map { cartItem ->
+                    cartItem.selectedChoices.map { it.choiceId }
+                }
+
+                val result = orderRepository.createOrder(order, orderItems, choiceIdsMap)
                 when (result) {
                     is ApiResult.Success -> {
+                        // Server response is the source of truth for pricing
+                        val serverOrder = result.data
+                        // Save product names before clearing cart
+                        val productNames = _uiState.value.cartItems.associate {
+                            it.product.id to it.product.name
+                        }
                         _uiState.value = _uiState.value.copy(
                             isLoading = false,
-                            lastOrderNumber = result.data.orderNumber,
+                            lastOrderNumber = serverOrder.orderNumber,
+                            lastCreatedOrderDto = serverOrder,
+                            lastProductNames = productNames,
+                            orderSuccessMessage = "Order successful",
                             cartItems = emptyList(),
                             subtotal = 0.0,
                             taxAmount = 0.0,
@@ -205,6 +322,14 @@ class CartViewModel(
     }
 
     fun clearLastOrderNumber() {
-        _uiState.value = _uiState.value.copy(lastOrderNumber = null)
+        _uiState.value = _uiState.value.copy(
+            lastOrderNumber = null,
+            lastCreatedOrderDto = null,
+            lastProductNames = emptyMap()
+        )
+    }
+
+    fun clearOrderSuccessMessage() {
+        _uiState.value = _uiState.value.copy(orderSuccessMessage = null)
     }
 }

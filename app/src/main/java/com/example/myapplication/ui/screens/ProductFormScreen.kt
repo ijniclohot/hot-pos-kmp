@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +33,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,7 +53,8 @@ import com.example.myapplication.viewmodel.ProductViewModel
 fun ProductFormScreen(
     viewModel: ProductViewModel,
     product: ProductEntity? = null,
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    onNavigateToOptions: ((Long) -> Unit)? = null
 ) {
     var name by remember { mutableStateOf(product?.name ?: "") }
     var description by remember { mutableStateOf(product?.description ?: "") }
@@ -60,6 +64,55 @@ fun ProductFormScreen(
     var sku by remember { mutableStateOf(product?.sku ?: "") }
     var errorMessage by remember { mutableStateOf("") }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showAddOptionsDialog by remember { mutableStateOf(false) }
+    var createdProductId by remember { mutableStateOf<Long?>(null) }
+    val productUiState by viewModel.uiState.collectAsState()
+
+    // Watch for lastCreatedProductId (only in create mode)
+    LaunchedEffect(productUiState.lastCreatedProductId) {
+        if (product == null && productUiState.lastCreatedProductId != null) {
+            createdProductId = productUiState.lastCreatedProductId
+            viewModel.clearLastCreatedProductId()
+            showAddOptionsDialog = true
+        }
+    }
+
+    // Success dialog after product creation — offer to add options
+    if (showAddOptionsDialog && createdProductId != null) {
+        AlertDialog(
+            onDismissRequest = {
+                showAddOptionsDialog = false
+                onBackClick()
+            },
+            title = { Text("Product Created! 🎉", fontWeight = FontWeight.Bold) },
+            text = {
+                Text("Would you like to add options (e.g., Temperature, Size, Add-ons) to this product?")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showAddOptionsDialog = false
+                        val id = createdProductId!!
+                        createdProductId = null
+                        onNavigateToOptions?.invoke(id) ?: onBackClick()
+                    }
+                ) {
+                    Text("Add Options", fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showAddOptionsDialog = false
+                        createdProductId = null
+                        onBackClick()
+                    }
+                ) {
+                    Text("Skip")
+                }
+            }
+        )
+    }
 
     // Delete confirmation dialog
     if (showDeleteDialog && product != null) {
@@ -267,47 +320,64 @@ fun ProductFormScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(52.dp),
-                            shape = RoundedCornerShape(14.dp)
+                            shape = RoundedCornerShape(14.dp),
+                            enabled = !productUiState.isSaving
                         ) {
                             Text("Cancel", fontWeight = FontWeight.SemiBold)
                         }
 
-                        Button(
-                            onClick = {
-                                when {
-                                    name.isBlank() -> errorMessage = "Product name is required"
-                                    sku.isBlank() -> errorMessage = "SKU is required"
-                                    priceRaw.isBlank() || priceRaw.toLongOrNull() == null || priceRaw.toLong() <= 0 -> errorMessage = "Valid price is required"
-                                    stock.isBlank() || stock.toIntOrNull() == null -> errorMessage = "Valid stock quantity is required"
-                                    else -> {
-                                        val productToSave = ProductEntity(
-                                            id = product?.id ?: 0,
-                                            name = name,
-                                            description = description,
-                                            price = priceRaw.toLong().toDouble(),
-                                            stock = stock.toInt(),
-                                            sku = sku,
-                                            isActive = true
-                                        )
-                                        if (product == null) {
-                                            viewModel.addProduct(productToSave)
-                                        } else {
-                                            viewModel.updateProduct(productToSave)
+                        if (productUiState.isSaving) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(52.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    strokeWidth = 3.dp
+                                )
+                            }
+                        } else {
+                            Button(
+                                onClick = {
+                                    when {
+                                        name.isBlank() -> errorMessage = "Product name is required"
+                                        sku.isBlank() -> errorMessage = "SKU is required"
+                                        priceRaw.isBlank() || priceRaw.toLongOrNull() == null || priceRaw.toLong() <= 0 -> errorMessage = "Valid price is required"
+                                        stock.isBlank() || stock.toIntOrNull() == null -> errorMessage = "Valid stock quantity is required"
+                                        else -> {
+                                            val productToSave = ProductEntity(
+                                                id = product?.id ?: 0,
+                                                name = name,
+                                                description = description,
+                                                price = priceRaw.toLong().toDouble(),
+                                                stock = stock.toInt(),
+                                                sku = sku,
+                                                isActive = true
+                                            )
+                                            if (product == null) {
+                                                // Create mode: addProduct sets lastCreatedProductId,
+                                                // LaunchedEffect will show the "Add Options?" dialog
+                                                viewModel.addProduct(productToSave)
+                                            } else {
+                                                viewModel.updateProduct(productToSave)
+                                                onBackClick()
+                                            }
                                         }
-                                        onBackClick()
                                     }
-                                }
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(52.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp)
-                        ) {
-                            Text(
-                                if (product == null) "Add Product" else "Update",
-                                fontWeight = FontWeight.SemiBold
-                            )
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(52.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp)
+                            ) {
+                                Text(
+                                    if (product == null) "Add Product" else "Update",
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
                 }

@@ -20,14 +20,18 @@ import com.example.myapplication.data.database.AppDatabase
 import com.example.myapplication.ui.screens.CartScreen
 import com.example.myapplication.ui.screens.CashierMenuScreen
 import com.example.myapplication.ui.screens.InvoiceScreen
+import com.example.myapplication.ui.screens.InventoryScreen
 import com.example.myapplication.ui.screens.LoginScreen
 import com.example.myapplication.ui.screens.OrderListScreen
 import com.example.myapplication.ui.screens.ProductFormScreen
 import com.example.myapplication.ui.screens.ProductListScreen
+import com.example.myapplication.ui.screens.ProductOptionScreen
 import com.example.myapplication.util.Constants
 import com.example.myapplication.viewmodel.AuthViewModel
 import com.example.myapplication.viewmodel.CartViewModel
+import com.example.myapplication.viewmodel.InventoryViewModel
 import com.example.myapplication.viewmodel.OrderViewModel
+import com.example.myapplication.viewmodel.ProductOptionViewModel
 import com.example.myapplication.viewmodel.ProductViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +44,8 @@ fun PosNavGraph(
     productViewModel: ProductViewModel,
     cartViewModel: CartViewModel,
     orderViewModel: OrderViewModel,
+    inventoryViewModel: InventoryViewModel,
+    productOptionViewModel: ProductOptionViewModel,
     navController: NavHostController = rememberNavController()
 ) {
 
@@ -100,6 +106,9 @@ fun PosNavGraph(
                 onNavigateToOrders = {
                     navController.navigate(Constants.ROUTE_ORDERS)
                 },
+                onNavigateToInventory = {
+                    navController.navigate(Constants.ROUTE_INVENTORY)
+                },
                 onNavigateToCheckout = {
                     navController.navigate(Constants.ROUTE_CHECKOUT)
                 },
@@ -141,6 +150,9 @@ fun PosNavGraph(
                     selectedProduct = product.id
                     navController.navigate(Constants.ROUTE_PRODUCTS_EDIT.replace("{productId}", product.id.toString()))
                 },
+                onEditProductOptionClick = { product ->
+                    navController.navigate(Constants.ROUTE_PRODUCT_OPTIONS.replace("{productId}", product.id.toString()))
+                },
                 onCartClick = {
                     navController.navigate(Constants.ROUTE_CHECKOUT)
                 },
@@ -157,6 +169,14 @@ fun PosNavGraph(
                 product = null,
                 onBackClick = {
                     navController.popBackStack()
+                },
+                onNavigateToOptions = { productId ->
+                    navController.navigate(
+                        Constants.ROUTE_PRODUCT_OPTIONS.replace("{productId}", productId.toString())
+                    ) {
+                        // Pop the form screen so back from options goes to product list
+                        popUpTo(Constants.ROUTE_PRODUCTS)
+                    }
                 }
             )
         }
@@ -184,22 +204,36 @@ fun PosNavGraph(
                     navController.popBackStack()
                 },
                 onCheckoutSuccess = { orderNumber ->
+                    // Use the server response directly (source of truth for pricing)
+                    val serverOrderDto = cartViewModel.uiState.value.lastCreatedOrderDto
+                    // Product names were saved before cart was cleared
+                    val productNamesMap = cartViewModel.uiState.value.lastProductNames
+
                     // Clear lastOrderNumber immediately to prevent re-trigger on back navigation
                     cartViewModel.clearLastOrderNumber()
 
-                    // Find the order by searching in the state
-                    val orders = orderViewModel.uiState.value.orders
-                    val order = orders.firstOrNull { it.orderNumber == orderNumber }
-                    if (order != null) {
-                        selectedOrderId = order.id
-                        orderViewModel.selectOrder(order)
-                        navController.navigate(Constants.ROUTE_INVOICE.replace("{orderId}", order.id.toString())) {
-                            // Pop checkout off the back stack so back from invoice goes to cashier menu
+                    if (serverOrderDto != null) {
+                        // Use server OrderDto directly for invoice — no re-fetch needed
+                        val entity = serverOrderDto.toEntity()
+                        val itemDtos = serverOrderDto.items ?: emptyList()
+                        selectedOrderId = entity.id
+                        orderViewModel.setOrderFromServerResponse(entity, itemDtos, productNamesMap)
+                        navController.navigate(Constants.ROUTE_INVOICE.replace("{orderId}", entity.id.toString())) {
                             popUpTo(Constants.ROUTE_MAIN)
                         }
                     } else {
-                        // Order not yet in the list (async), navigate back to main
-                        navController.popBackStack(Constants.ROUTE_MAIN, inclusive = false)
+                        // Fallback: find order in list and fetch detail
+                        val orders = orderViewModel.uiState.value.orders
+                        val order = orders.firstOrNull { it.orderNumber == orderNumber }
+                        if (order != null) {
+                            selectedOrderId = order.id
+                            orderViewModel.selectOrder(order)
+                            navController.navigate(Constants.ROUTE_INVOICE.replace("{orderId}", order.id.toString())) {
+                                popUpTo(Constants.ROUTE_MAIN)
+                            }
+                        } else {
+                            navController.popBackStack(Constants.ROUTE_MAIN, inclusive = false)
+                        }
                     }
                 }
             )
@@ -216,6 +250,28 @@ fun PosNavGraph(
                     selectedOrderId = order.id
                     orderViewModel.selectOrder(order)
                     navController.navigate(Constants.ROUTE_INVOICE.replace("{orderId}", order.id.toString()))
+                }
+            )
+        }
+
+        // Product Option Screen
+        composable(Constants.ROUTE_PRODUCT_OPTIONS) { backStackEntry ->
+            val productId = backStackEntry.arguments?.getString("productId")?.toLongOrNull() ?: return@composable
+            ProductOptionScreen(
+                viewModel = productOptionViewModel,
+                productId = productId,
+                onBackClick = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        // Inventory Screen
+        composable(Constants.ROUTE_INVENTORY) {
+            InventoryScreen(
+                viewModel = inventoryViewModel,
+                onBackClick = {
+                    navController.popBackStack()
                 }
             )
         }

@@ -4,6 +4,8 @@ import com.example.myapplication.data.dao.ProductDao
 import com.example.myapplication.data.entities.ProductEntity
 import com.example.myapplication.data.network.ApiResult
 import com.example.myapplication.data.network.NetworkModule
+import com.example.myapplication.data.network.model.OptionChoiceDto
+import com.example.myapplication.data.network.model.OptionGroupDto
 import com.example.myapplication.data.network.model.ProductDto
 import com.example.myapplication.data.network.safeApiCall
 import kotlinx.coroutines.flow.Flow
@@ -122,5 +124,85 @@ class ProductRepository(private val productDao: ProductDao) {
 
     suspend fun getProductCount(): Int {
         return productDao.getProductCount()
+    }
+
+    suspend fun getProductOptions(productId: Long): ApiResult<List<OptionGroupDto>> {
+        val result = safeApiCall { productApiService.getProductOptions(productId) }
+        if (result is ApiResult.Success) {
+            val apiResponse = result.data
+            if (apiResponse.isSuccess && apiResponse.data != null) {
+                return ApiResult.Success(apiResponse.data)
+            }
+            return ApiResult.Error(apiResponse.httpStatusCode, apiResponse.message ?: "Failed to load options")
+        }
+        return when (result) {
+            is ApiResult.Error -> ApiResult.Error(result.code, result.message)
+            is ApiResult.Exception -> ApiResult.Exception(result.throwable)
+            else -> ApiResult.Error(0, "Unknown error")
+        }
+    }
+
+    suspend fun createOptionGroup(productId: Long, optionGroup: OptionGroupDto): ApiResult<OptionGroupDto> {
+        val result = safeApiCall { productApiService.createOptionGroup(productId, optionGroup) }
+        if (result is ApiResult.Success) {
+            val apiResponse = result.data
+            if (apiResponse.isSuccess && apiResponse.data != null) {
+                return ApiResult.Success(apiResponse.data)
+            }
+            return ApiResult.Error(apiResponse.httpStatusCode, apiResponse.message ?: "Failed to create option group")
+        }
+        return when (result) {
+            is ApiResult.Error -> ApiResult.Error(result.code, result.message)
+            is ApiResult.Exception -> ApiResult.Exception(result.throwable)
+            else -> ApiResult.Error(0, "Unknown error")
+        }
+    }
+
+    suspend fun updateOptionGroup(groupId: Long, optionGroup: OptionGroupDto): ApiResult<OptionGroupDto> {
+        val result = safeApiCall { productApiService.updateOptionGroup(groupId, optionGroup) }
+        if (result is ApiResult.Success) {
+            val apiResponse = result.data
+            if (apiResponse.isSuccess && apiResponse.data != null) {
+                return ApiResult.Success(apiResponse.data)
+            }
+            return ApiResult.Error(apiResponse.httpStatusCode, apiResponse.message ?: "Failed to update option group")
+        }
+        return when (result) {
+            is ApiResult.Error -> ApiResult.Error(result.code, result.message)
+            is ApiResult.Exception -> ApiResult.Exception(result.throwable)
+            else -> ApiResult.Error(0, "Unknown error")
+        }
+    }
+
+    suspend fun deleteOptionGroup(groupId: Long): ApiResult<Unit> {
+        val result = safeApiCall { productApiService.deleteOptionGroup(groupId) }
+        if (result is ApiResult.Success) {
+            val apiResponse = result.data
+            if (apiResponse.isSuccess) {
+                return ApiResult.Success(Unit)
+            }
+            return ApiResult.Error(apiResponse.httpStatusCode, apiResponse.message ?: "Failed to delete option group")
+        }
+        return when (result) {
+            is ApiResult.Error -> ApiResult.Error(result.code, result.message)
+            is ApiResult.Exception -> ApiResult.Exception(result.throwable)
+            else -> ApiResult.Error(0, "Unknown error")
+        }
+    }
+
+    suspend fun deleteOptionChoice(choiceId: Long): ApiResult<Unit> {
+        val result = safeApiCall { productApiService.deleteOptionChoice(choiceId) }
+        if (result is ApiResult.Success) {
+            val apiResponse = result.data
+            if (apiResponse.isSuccess) {
+                return ApiResult.Success(Unit)
+            }
+            return ApiResult.Error(apiResponse.httpStatusCode, apiResponse.message ?: "Failed to delete option choice")
+        }
+        return when (result) {
+            is ApiResult.Error -> ApiResult.Error(result.code, result.message)
+            is ApiResult.Exception -> ApiResult.Exception(result.throwable)
+            else -> ApiResult.Error(0, "Unknown error")
+        }
     }
 }

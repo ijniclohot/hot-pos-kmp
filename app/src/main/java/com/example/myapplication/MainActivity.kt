@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.example.myapplication.data.database.AppDatabase
 import com.example.myapplication.data.network.TokenManager
+import com.example.myapplication.data.repository.InventoryRepository
 import com.example.myapplication.data.repository.OrderRepository
 import com.example.myapplication.data.repository.ProductRepository
 import com.example.myapplication.data.repository.UserRepository
@@ -20,7 +21,9 @@ import com.example.myapplication.ui.navigation.PosNavGraph
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.viewmodel.AuthViewModel
 import com.example.myapplication.viewmodel.CartViewModel
+import com.example.myapplication.viewmodel.InventoryViewModel
 import com.example.myapplication.viewmodel.OrderViewModel
+import com.example.myapplication.viewmodel.ProductOptionViewModel
 import com.example.myapplication.viewmodel.ProductViewModel
 
 class MainActivity : ComponentActivity() {
@@ -53,19 +56,24 @@ fun PosSystemApp(context: ComponentActivity) {
         val userRepository = remember { UserRepository(database.userDao(), tokenManager) }
         val productRepository = remember { ProductRepository(database.productDao()) }
         val orderRepository = remember { OrderRepository(database.orderDao(), database.orderItemDao()) }
+        val inventoryRepository = remember { InventoryRepository() }
 
         // Initialize ViewModels once - they persist across recompositions
         val authViewModel = remember { AuthViewModel(userRepository) }
         val productViewModel = remember { ProductViewModel(productRepository) }
         val cartViewModel = remember { CartViewModel(orderRepository, productRepository) }
-        val orderViewModel = remember { OrderViewModel(orderRepository) }
+        val orderViewModel = remember { OrderViewModel(orderRepository, productRepository) }
+        val inventoryViewModel = remember { InventoryViewModel(inventoryRepository) }
+        val productOptionViewModel = remember { ProductOptionViewModel(productRepository) }
 
         PosNavGraph(
             database = database,
             authViewModel = authViewModel,
             productViewModel = productViewModel,
             cartViewModel = cartViewModel,
-            orderViewModel = orderViewModel
+            orderViewModel = orderViewModel,
+            inventoryViewModel = inventoryViewModel,
+            productOptionViewModel = productOptionViewModel
         )
     }
 }

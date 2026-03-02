@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.data.entities.OrderEntity
 import com.example.myapplication.data.entities.OrderItemEntity
+import com.example.myapplication.data.network.model.OrderItemDto
 import com.example.myapplication.util.Formatters
 import com.example.myapplication.viewmodel.OrderViewModel
 
@@ -132,7 +133,12 @@ fun InvoiceScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp)
         ) {
-            InvoiceContent(order = order, orderItems = uiState.orderItems)
+            InvoiceContent(
+                order = order,
+                orderItems = uiState.orderItems,
+                orderItemDtos = uiState.orderItemDtos,
+                productNames = uiState.productNames
+            )
         }
 
         // Bottom action bar
@@ -175,7 +181,9 @@ fun InvoiceScreen(
 @Composable
 private fun InvoiceContent(
     order: OrderEntity,
-    orderItems: List<OrderItemEntity>
+    orderItems: List<OrderItemEntity>,
+    orderItemDtos: List<OrderItemDto> = emptyList(),
+    productNames: Map<Long, String> = emptyMap()
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -264,85 +272,92 @@ private fun InvoiceContent(
             Spacer(modifier = Modifier.height(24.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            // Items Table Header
+            // Items Header
             Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        MaterialTheme.colorScheme.surfaceVariant,
-                        RoundedCornerShape(8.dp)
-                    )
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    "Item",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(2f)
-                )
-                Text(
-                    "Qty",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    "Price",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1.5f),
-                    textAlign = TextAlign.End
-                )
-                Text(
-                    "Total",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1.5f),
-                    textAlign = TextAlign.End
-                )
-            }
+            Text(
+                "Order Items",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(8.dp))
 
             // Items
-            orderItems.forEach { item ->
-                Row(
+            orderItems.forEachIndexed { index, item ->
+                val dto = orderItemDtos.getOrNull(index)
+                val productName = productNames[item.productId]
+                    ?: "Product #${item.productId}"
+                val selectedOptions = dto?.selectedOptions
+
+                Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(vertical = 4.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
-                    Text(
-                        item.productId.toString(),
-                        modifier = Modifier.weight(2f),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text(
-                        item.quantity.toString(),
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodySmall,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        Formatters.formatPrice(item.unitPrice),
-                        modifier = Modifier.weight(1.5f),
-                        style = MaterialTheme.typography.bodySmall,
-                        textAlign = TextAlign.End
-                    )
-                    Text(
-                        Formatters.formatPrice(item.lineTotal),
-                        modifier = Modifier.weight(1.5f),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        textAlign = TextAlign.End
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp)
+                    ) {
+                        // Product name and line total
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = productName,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "${Formatters.formatPrice(item.unitPrice)} × ${item.quantity}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = Formatters.formatPrice(item.lineTotal),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+
+                        // Selected options with group names and extra prices
+                        if (!selectedOptions.isNullOrEmpty()) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            selectedOptions.forEach { option ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 8.dp, top = 2.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "• ${option.optionGroupName}: ${option.optionChoiceName}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    if (option.extraPrice > 0) {
+                                        Text(
+                                            text = "+${Formatters.formatPrice(option.extraPrice)}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.tertiary,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.padding(horizontal = 12.dp)
-                )
             }
 
             // Summary

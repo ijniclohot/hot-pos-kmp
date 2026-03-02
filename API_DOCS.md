@@ -324,15 +324,454 @@ Delete a product by ID.
 
 ---
 
+## Product Options
+
+Manage customization options for products. Each product can have multiple **option groups** (e.g., "Temperature", "Size", "Add-ons"), and each group contains **choices** (e.g., "Hot", "Iced", "Regular", "Large") with optional extra charges. When placing an order, pass `choiceIds` on each order item to auto-calculate the extra price.
+
+### GET `/api/products/{productId}/options`
+
+Retrieve all option groups (with choices) for a product.
+
+**Authentication**: Required
+
+**Path Parameters:**
+
+| Parameter | Type | Description |
+|---|---|---|
+| `productId` | Long | Product ID |
+
+**Response:** `200 OK`
+
+```json
+{
+  "message": "Success",
+  "httpStatusCode": 200,
+  "data": [
+    {
+      "id": 1,
+      "productId": 1,
+      "name": "Temperature",
+      "isRequired": true,
+      "allowMultiple": false,
+      "choices": [
+        { "id": 1, "name": "Hot", "extraPrice": 0.0, "isDefault": true },
+        { "id": 2, "name": "Iced", "extraPrice": 3000.0, "isDefault": false }
+      ]
+    },
+    {
+      "id": 2,
+      "productId": 1,
+      "name": "Size",
+      "isRequired": true,
+      "allowMultiple": false,
+      "choices": [
+        { "id": 3, "name": "Regular", "extraPrice": 0.0, "isDefault": true },
+        { "id": 4, "name": "Large", "extraPrice": 5000.0, "isDefault": false }
+      ]
+    },
+    {
+      "id": 3,
+      "productId": 1,
+      "name": "Add-ons",
+      "isRequired": false,
+      "allowMultiple": true,
+      "choices": [
+        { "id": 5, "name": "Vanilla Syrup", "extraPrice": 4000.0, "isDefault": false },
+        { "id": 6, "name": "Caramel Syrup", "extraPrice": 4000.0, "isDefault": false },
+        { "id": 7, "name": "Extra Shot", "extraPrice": 5000.0, "isDefault": false }
+      ]
+    }
+  ]
+}
+```
+
+**Error Response:** `404 Not Found`
+
+```json
+{
+  "message": "Product not found with id: 999",
+  "httpStatusCode": 404,
+  "data": null
+}
+```
+
+---
+
+### GET `/api/products/options/groups/{groupId}`
+
+Retrieve a single option group by ID.
+
+**Authentication**: Required
+
+**Path Parameters:**
+
+| Parameter | Type | Description |
+|---|---|---|
+| `groupId` | Long | Option group ID |
+
+**Response:** `200 OK`
+
+```json
+{
+  "message": "Success",
+  "httpStatusCode": 200,
+  "data": {
+    "id": 1,
+    "productId": 1,
+    "name": "Temperature",
+    "isRequired": true,
+    "allowMultiple": false,
+    "choices": [
+      { "id": 1, "name": "Hot", "extraPrice": 0.0, "isDefault": true },
+      { "id": 2, "name": "Iced", "extraPrice": 3000.0, "isDefault": false }
+    ]
+  }
+}
+```
+
+**Error Response:** `404 Not Found`
+
+```json
+{
+  "message": "Option group not found with id: 999",
+  "httpStatusCode": 404,
+  "data": null
+}
+```
+
+---
+
+### POST `/api/products/{productId}/options`
+
+Create an option group (with choices) for a product.
+
+**Authentication**: Required
+
+**Path Parameters:**
+
+| Parameter | Type | Description |
+|---|---|---|
+| `productId` | Long | Product ID |
+
+**Request Body:**
+
+```json
+{
+  "name": "Temperature",
+  "isRequired": true,
+  "allowMultiple": false,
+  "choices": [
+    { "name": "Hot", "extraPrice": 0.0, "isDefault": true },
+    { "name": "Iced", "extraPrice": 3000.0, "isDefault": false }
+  ]
+}
+```
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | String | Yes | Option group name (e.g., "Temperature", "Size") |
+| `isRequired` | Boolean | No | Whether the customer must pick an option (default: `false`) |
+| `allowMultiple` | Boolean | No | Whether multiple choices can be selected (default: `false`) |
+| `choices` | Array | No | List of choices to create with the group |
+| `choices[].name` | String | Yes | Choice name (e.g., "Hot", "Large") |
+| `choices[].extraPrice` | Double | No | Extra charge for this choice (default: `0.0`) |
+| `choices[].isDefault` | Boolean | No | Whether this is the default selection (default: `false`) |
+
+**Response:** `201 Created`
+
+```json
+{
+  "message": "Successfully created option group",
+  "httpStatusCode": 201,
+  "data": {
+    "id": 1,
+    "productId": 1,
+    "name": "Temperature",
+    "isRequired": true,
+    "allowMultiple": false,
+    "choices": [
+      { "id": 1, "name": "Hot", "extraPrice": 0.0, "isDefault": true },
+      { "id": 2, "name": "Iced", "extraPrice": 3000.0, "isDefault": false }
+    ]
+  }
+}
+```
+
+**Error Response:** `404 Not Found` (product not found)
+
+```json
+{
+  "message": "Product not found with id: 999",
+  "httpStatusCode": 404,
+  "data": null
+}
+```
+
+---
+
+### PUT `/api/products/options/groups/{groupId}`
+
+Update an option group and replace its choices.
+
+**Authentication**: Required
+
+**Path Parameters:**
+
+| Parameter | Type | Description |
+|---|---|---|
+| `groupId` | Long | Option group ID |
+
+**Request Body:**
+
+```json
+{
+  "name": "Temperature",
+  "isRequired": true,
+  "allowMultiple": false,
+  "choices": [
+    { "name": "Hot", "extraPrice": 0.0, "isDefault": true },
+    { "name": "Iced", "extraPrice": 3000.0, "isDefault": false },
+    { "name": "Warm", "extraPrice": 0.0, "isDefault": false }
+  ]
+}
+```
+
+**Response:** `200 OK`
+
+```json
+{
+  "message": "Successfully updated option group",
+  "httpStatusCode": 200,
+  "data": {
+    "id": 1,
+    "productId": 1,
+    "name": "Temperature",
+    "isRequired": true,
+    "allowMultiple": false,
+    "choices": [
+      { "id": 8, "name": "Hot", "extraPrice": 0.0, "isDefault": true },
+      { "id": 9, "name": "Iced", "extraPrice": 3000.0, "isDefault": false },
+      { "id": 10, "name": "Warm", "extraPrice": 0.0, "isDefault": false }
+    ]
+  }
+}
+```
+
+**Error Response:** `404 Not Found`
+
+```json
+{
+  "message": "Option group not found with id: 999",
+  "httpStatusCode": 404,
+  "data": null
+}
+```
+
+---
+
+### DELETE `/api/products/options/groups/{groupId}`
+
+Delete an option group and all its choices.
+
+**Authentication**: Required
+
+**Path Parameters:**
+
+| Parameter | Type | Description |
+|---|---|---|
+| `groupId` | Long | Option group ID |
+
+**Response:** `200 OK`
+
+```json
+{
+  "message": "Successfully deleted option group",
+  "httpStatusCode": 200,
+  "data": null
+}
+```
+
+**Error Response:** `404 Not Found`
+
+```json
+{
+  "message": "Option group not found with id: 999",
+  "httpStatusCode": 404,
+  "data": null
+}
+```
+
+---
+
+### POST `/api/products/options/groups/{groupId}/choices`
+
+Add a single choice to an existing option group.
+
+**Authentication**: Required
+
+**Path Parameters:**
+
+| Parameter | Type | Description |
+|---|---|---|
+| `groupId` | Long | Option group ID |
+
+**Request Body:**
+
+```json
+{
+  "name": "Extra Shot",
+  "extraPrice": 5000.0,
+  "isDefault": false
+}
+```
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | String | Yes | Choice name |
+| `extraPrice` | Double | No | Extra charge (default: `0.0`) |
+| `isDefault` | Boolean | No | Default selection flag (default: `false`) |
+
+**Response:** `201 Created`
+
+```json
+{
+  "message": "Successfully created option choice",
+  "httpStatusCode": 201,
+  "data": {
+    "id": 7,
+    "name": "Extra Shot",
+    "extraPrice": 5000.0,
+    "isDefault": false
+  }
+}
+```
+
+**Error Response:** `404 Not Found`
+
+```json
+{
+  "message": "Option group not found with id: 999",
+  "httpStatusCode": 404,
+  "data": null
+}
+```
+
+---
+
+### PUT `/api/products/options/choices/{choiceId}`
+
+Update an option choice.
+
+**Authentication**: Required
+
+**Path Parameters:**
+
+| Parameter | Type | Description |
+|---|---|---|
+| `choiceId` | Long | Option choice ID |
+
+**Request Body:**
+
+```json
+{
+  "name": "Vanilla Syrup",
+  "extraPrice": 4500.0,
+  "isDefault": false
+}
+```
+
+**Response:** `200 OK`
+
+```json
+{
+  "message": "Successfully updated option choice",
+  "httpStatusCode": 200,
+  "data": {
+    "id": 5,
+    "name": "Vanilla Syrup",
+    "extraPrice": 4500.0,
+    "isDefault": false
+  }
+}
+```
+
+**Error Response:** `404 Not Found`
+
+```json
+{
+  "message": "Option choice not found with id: 999",
+  "httpStatusCode": 404,
+  "data": null
+}
+```
+
+---
+
+### DELETE `/api/products/options/choices/{choiceId}`
+
+Delete an option choice.
+
+**Authentication**: Required
+
+**Path Parameters:**
+
+| Parameter | Type | Description |
+|---|---|---|
+| `choiceId` | Long | Option choice ID |
+
+**Response:** `200 OK`
+
+```json
+{
+  "message": "Successfully deleted option choice",
+  "httpStatusCode": 200,
+  "data": null
+}
+```
+
+**Error Response:** `404 Not Found`
+
+```json
+{
+  "message": "Option choice not found with id: 999",
+  "httpStatusCode": 404,
+  "data": null
+}
+```
+
+---
+
 ## Orders
 
-Full CRUD operations for managing orders. Supports automatic order number generation, price calculation from product catalog, and order items management.
+Full CRUD operations for managing orders. Supports automatic order number generation, price calculation from product catalog, **product customization via option choices with extra charges**, order items management, pagination with sorting, date filtering, and Excel report export.
 
 ### GET `/api/orders`
 
-Retrieve all orders with their items.
+Retrieve orders with pagination, sorting, and date filtering.
 
 **Authentication**: Required
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `page` | Integer | No | `0` | Page number (0-indexed) |
+| `size` | Integer | No | `10` | Number of items per page |
+| `sortBy` | String | No | `orderTime` | Field to sort by (e.g., `orderTime`, `totalAmount`, `customerName`) |
+| `sortDir` | String | No | `desc` | Sort direction (`asc` or `desc`) |
+| `startDate` | String (ISO date) | No | — | Filter range start (e.g., `2026-01-01`) |
+| `endDate` | String (ISO date) | No | — | Filter range end (e.g., `2026-03-01`). Used together with `startDate` |
+| `date` | String (ISO date) | No | — | Filter by a single specific date (e.g., `2026-03-01`). Takes priority over `startDate`/`endDate` |
+
+**Example Calls:**
+
+```
+GET /api/orders                                          — first 10 orders, newest first
+GET /api/orders?page=0&size=20                            — paginated (20 per page)
+GET /api/orders?date=2026-03-01                           — orders from a specific date
+GET /api/orders?startDate=2026-01-01&endDate=2026-03-01   — orders in a date range
+GET /api/orders?startDate=2026-01-01&endDate=2026-03-01&page=1&size=5&sortBy=totalAmount&sortDir=asc
+```
 
 **Response:** `200 OK`
 
@@ -340,30 +779,79 @@ Retrieve all orders with their items.
 {
   "message": "Successfully retrieved all orders",
   "httpStatusCode": 200,
-  "data": [
-    {
-      "id": 1,
-      "orderNumber": "ORD-A1B2C3D4",
-      "customerName": "Walk-in Customer",
-      "totalAmount": 75000.0,
-      "taxAmount": 0.0,
-      "discountAmount": 0.0,
-      "orderStatus": "COMPLETED",
-      "paymentMethod": "CASH",
-      "items": [
-        {
-          "id": 1,
-          "orderId": 1,
-          "productId": 1,
-          "quantity": 3,
-          "unitPrice": 25000.0,
-          "lineTotal": 75000.0
-        }
-      ]
-    }
-  ]
+  "data": {
+    "content": [
+      {
+        "id": 1,
+        "orderNumber": "ORD-A1B2C3D4",
+        "customerName": "Walk-in Customer",
+        "totalAmount": 75000.0,
+        "taxAmount": 0.0,
+        "discountAmount": 0.0,
+        "orderStatus": "COMPLETED",
+        "paymentMethod": "CASH",
+        "items": [
+          {
+            "id": 1,
+            "orderId": 1,
+            "productId": 1,
+            "quantity": 3,
+            "unitPrice": 25000.0,
+            "lineTotal": 75000.0
+          }
+        ]
+      }
+    ],
+    "page": 0,
+    "size": 10,
+    "totalElements": 1,
+    "totalPages": 1,
+    "last": true
+  }
 }
 ```
+
+---
+
+### GET `/api/orders/export`
+
+Export an order summary report as an Excel (`.xlsx`) file for a given date range.
+
+**Authentication**: Required
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `startDate` | String (ISO date) | Yes | Range start date (e.g., `2026-01-01`) |
+| `endDate` | String (ISO date) | Yes | Range end date (e.g., `2026-03-01`) |
+
+**Example Call:**
+
+```
+GET /api/orders/export?startDate=2026-01-01&endDate=2026-03-01
+```
+
+**Response:** `200 OK`
+
+- **Content-Type:** `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`
+- **Content-Disposition:** `attachment; filename="order_summary_2026-01-01_to_2026-03-01.xlsx"`
+- **Body:** Binary `.xlsx` file
+
+**Excel Report Contents:**
+
+| Section | Description |
+|---|---|
+| Title row | "Order Summary Report" |
+| Period row | Displays the date range |
+| Total orders count | Number of orders in the range |
+| Data table | Columns: No, Order Number, Customer Name, Order Time, Product Name, Qty, Unit Price, Line Total, Order Total |
+| Summary footer | Grand Total, Total Tax, Total Discount |
+
+> **Notes:**
+> - Multi-item orders span multiple rows; order-level fields are shown only on the first item row.
+> - Orders without items are included with placeholder values.
+> - Headers are styled with dark blue background and white bold text. Currency values use `#,##0.00` formatting. Columns are auto-sized.
 
 ---
 
@@ -438,7 +926,8 @@ Create a new order with items.
   "items": [
     {
       "productId": 1,
-      "quantity": 2
+      "quantity": 2,
+      "choiceIds": [2, 4, 5]
     },
     {
       "productId": 3,
@@ -449,6 +938,8 @@ Create a new order with items.
   ]
 }
 ```
+
+In the example above, `choiceIds: [2, 4, 5]` means the customer chose **Iced** (+3000), **Large** (+5000), and **Vanilla Syrup** (+4000). The system auto-calculates: `unitPrice = productPrice + 3000 + 5000 + 4000`.
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -466,14 +957,15 @@ Create a new order with items.
 |---|---|---|---|---|
 | `productId` | Long | Yes | — | ID of the product being ordered |
 | `quantity` | Integer | Yes | — | Quantity ordered |
-| `unitPrice` | Double | No | Product's price | Unit price. If not provided, uses the product's current price |
+| `choiceIds` | Array of Long | No | `[]` | IDs of selected option choices (from Product Options). Extra prices are auto-added to the unit price |
+| `unitPrice` | Double | No | Product price + options extra | Unit price. If not provided, auto-calculated as base product price + sum of selected choices' extra prices |
 | `lineTotal` | Double | No | `unitPrice × quantity` | Line total. If not provided, auto-calculated |
 
 > **Auto-generated fields:**
 > - `orderNumber` — Auto-generated as `ORD-XXXXXXXX` (8-char uppercase UUID) if not provided
 > - `totalAmount` — Auto-calculated as sum of all item `lineTotal` values if not provided or `0`
-> - `unitPrice` — Falls back to the product's price from the catalog
-> - `lineTotal` — Falls back to `product.price × quantity`
+> - `unitPrice` — Falls back to product price + sum of option choice extra prices
+> - `lineTotal` — Falls back to `unitPrice × quantity`
 
 **Response:** `201 Created`
 
@@ -485,7 +977,7 @@ Create a new order with items.
     "id": 1,
     "orderNumber": "ORD-A1B2C3D4",
     "customerName": "John Doe",
-    "totalAmount": 80000.0,
+    "totalAmount": 104000.0,
     "taxAmount": 5000.0,
     "discountAmount": 2000.0,
     "orderStatus": "COMPLETED",
@@ -496,8 +988,13 @@ Create a new order with items.
         "orderId": 1,
         "productId": 1,
         "quantity": 2,
-        "unitPrice": 25000.0,
-        "lineTotal": 50000.0
+        "unitPrice": 37000.0,
+        "lineTotal": 74000.0,
+        "selectedOptions": [
+          { "id": 1, "optionGroupName": "Temperature", "optionChoiceName": "Iced", "extraPrice": 3000.0 },
+          { "id": 2, "optionGroupName": "Size", "optionChoiceName": "Large", "extraPrice": 5000.0 },
+          { "id": 3, "optionGroupName": "Add-ons", "optionChoiceName": "Vanilla Syrup", "extraPrice": 4000.0 }
+        ]
       },
       {
         "id": 2,
@@ -505,12 +1002,15 @@ Create a new order with items.
         "productId": 3,
         "quantity": 1,
         "unitPrice": 30000.0,
-        "lineTotal": 30000.0
+        "lineTotal": 30000.0,
+        "selectedOptions": null
       }
     ]
   }
 }
 ```
+
+> In the first item, the base product price (25000) + Iced (3000) + Large (5000) + Vanilla Syrup (4000) = **37000 unit price**. With quantity 2, the line total is **74000**.
 
 **Error Response:** `404 Not Found` (if a product ID doesn't exist)
 
@@ -549,7 +1049,8 @@ Update an existing order. Replaces order items if `items` is provided.
   "items": [
     {
       "productId": 2,
-      "quantity": 2
+      "quantity": 2,
+      "choiceIds": [1, 3]
     }
   ]
 }
@@ -563,7 +1064,7 @@ Update an existing order. Replaces order items if `items` is provided.
 | `discountAmount` | Double | Yes | Discount amount |
 | `orderStatus` | String | Yes | Order status |
 | `paymentMethod` | String | Yes | Payment method |
-| `items` | Array | No | Updated list of order items (replaces existing items) |
+| `items` | Array | No | Updated list of order items (replaces existing items). Supports `choiceIds` same as POST |
 
 **Response:** `200 OK`
 
@@ -653,21 +1154,64 @@ Retrieve all inventory items.
 **Response:** `200 OK`
 
 ```json
-[
-  {
-    "id": 1,
-    "itemName": "Coffee Beans",
-    "quantity": 500
-  },
-  {
-    "id": 2,
-    "itemName": "Milk",
-    "quantity": 200
-  }
-]
+{
+  "message": "Success",
+  "httpStatusCode": 200,
+  "data": [
+    {
+      "id": 1,
+      "itemName": "Coffee Beans",
+      "quantity": 500,
+      "unit": "g"
+    },
+    {
+      "id": 2,
+      "itemName": "Milk",
+      "quantity": 200,
+      "unit": "ml"
+    }
+  ]
+}
 ```
 
-> **Note:** This endpoint returns a raw array, not wrapped in `BaseResponse`.
+---
+
+### GET `/api/inventories/{id}`
+
+Retrieve a single inventory item by ID.
+
+**Authentication**: Required
+
+**Path Parameters:**
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | Long | Inventory item ID |
+
+**Response:** `200 OK`
+
+```json
+{
+  "message": "Success",
+  "httpStatusCode": 200,
+  "data": {
+    "id": 1,
+    "itemName": "Coffee Beans",
+    "quantity": 500,
+    "unit": "g"
+  }
+}
+```
+
+**Error Response:** `404 Not Found`
+
+```json
+{
+  "message": "Inventory not found with id: 999",
+  "httpStatusCode": 404,
+  "data": null
+}
+```
 
 ---
 
@@ -682,25 +1226,28 @@ Create a new inventory item. Rejects duplicates by item name.
 ```json
 {
   "itemName": "Coffee Beans",
-  "quantity": 500
+  "quantity": 500,
+  "unit": "g"
 }
 ```
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `itemName` | String | Yes | Name of the inventory item (must be unique) |
-| `quantity` | Integer | Yes | Quantity in stock |
+| `itemName` | String | Yes | Name of the inventory item (must be unique, cannot be blank) |
+| `quantity` | Integer | Yes | Quantity in stock (must be zero or positive) |
+| `unit` | String | Yes | Measurement unit (e.g., `g`, `kg`, `ml`, `l`, `pcs`) |
 
-**Response:** `200 OK`
+**Response:** `201 Created`
 
 ```json
 {
-  "message": "Successfully added new inventory",
-  "httpStatusCode": 200,
+  "message": "Successfully created inventory",
+  "httpStatusCode": 201,
   "data": {
     "id": 1,
     "itemName": "Coffee Beans",
-    "quantity": 500
+    "quantity": 500,
+    "unit": "g"
   }
 }
 ```
@@ -709,8 +1256,18 @@ Create a new inventory item. Rejects duplicates by item name.
 
 ```json
 {
-  "message": "Inventory with Coffee Beans is already exist",
-  "httpStatusCode": 200,
+  "message": "Inventory with item name 'Coffee Beans' already exists",
+  "httpStatusCode": 422,
+  "data": null
+}
+```
+
+**Error Response:** `400 Bad Request` (validation error)
+
+```json
+{
+  "message": "itemName: Item name is required, unit: Unit is required, quantity: Quantity must be zero or positive",
+  "httpStatusCode": 400,
   "data": null
 }
 ```
@@ -719,7 +1276,7 @@ Create a new inventory item. Rejects duplicates by item name.
 
 ### PUT `/api/inventories/{id}`
 
-Update an inventory item's quantity.
+Update an inventory item's name, quantity, and/or unit.
 
 **Authentication**: Required
 
@@ -733,33 +1290,82 @@ Update an inventory item's quantity.
 
 ```json
 {
-  "quantity": 450
+  "itemName": "Coffee Beans (Arabica)",
+  "quantity": 450,
+  "unit": "g"
 }
 ```
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `quantity` | Integer | Yes | New quantity |
+| `itemName` | String | Yes | Updated item name (must be unique if changed) |
+| `quantity` | Integer | Yes | Updated quantity (must be zero or positive) |
+| `unit` | String | Yes | Updated measurement unit (e.g., `g`, `kg`, `ml`, `l`, `pcs`) |
 
 **Response:** `200 OK`
 
 ```json
 {
-  "message": "Successfully update inventory stock",
+  "message": "Successfully updated inventory",
   "httpStatusCode": 200,
   "data": {
     "id": 1,
-    "itemName": "Coffee Beans",
-    "quantity": 450
+    "itemName": "Coffee Beans (Arabica)",
+    "quantity": 450,
+    "unit": "g"
   }
 }
 ```
 
-**Error Response:** `400 Bad Request` (item not found)
+**Error Response:** `404 Not Found`
 
 ```json
 {
-  "message": "Data not found",
+  "message": "Inventory not found with id: 999",
+  "httpStatusCode": 404,
+  "data": null
+}
+```
+
+**Error Response:** `422 Unprocessable Entity` (duplicate name)
+
+```json
+{
+  "message": "Inventory with item name 'Milk' already exists",
+  "httpStatusCode": 422,
+  "data": null
+}
+```
+
+---
+
+### DELETE `/api/inventories/{id}`
+
+Delete an inventory item.
+
+**Authentication**: Required
+
+**Path Parameters:**
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | Long | Inventory item ID |
+
+**Response:** `200 OK`
+
+```json
+{
+  "message": "Successfully deleted inventory",
+  "httpStatusCode": 200,
+  "data": null
+}
+```
+
+**Error Response:** `404 Not Found`
+
+```json
+{
+  "message": "Inventory not found with id: 999",
   "httpStatusCode": 404,
   "data": null
 }
@@ -958,6 +1564,19 @@ Returned on unexpected server errors.
 | `unitPrice` | Double | Price per unit |
 | `lineTotal` | Double | Total for this line item (`unitPrice × quantity`) |
 
+### Paginated Response
+
+Used as the `data` wrapper for paginated endpoints (e.g., `GET /api/orders`).
+
+| Field | Type | Description |
+|---|---|---|
+| `content` | Array | List of items for the current page |
+| `page` | Integer | Current page number (0-indexed) |
+| `size` | Integer | Number of items per page |
+| `totalElements` | Long | Total number of items across all pages |
+| `totalPages` | Integer | Total number of pages |
+| `last` | Boolean | Whether this is the last page |
+
 ### Inventory
 
 | Field | Type | Description |
@@ -965,6 +1584,7 @@ Returned on unexpected server errors.
 | `id` | Long | Auto-generated unique identifier |
 | `itemName` | String | Inventory item name (unique) |
 | `quantity` | Integer | Quantity in stock |
+| `unit` | String | Measurement unit (e.g., `g`, `kg`, `ml`, `l`, `pcs`) |
 
 ### User
 
@@ -1023,14 +1643,28 @@ curl -X POST http://localhost:8080/api/orders \
   }'
 ```
 
-### 4. Get all orders
+### 4. Get all orders (paginated)
 
 ```bash
-curl http://localhost:8080/api/orders \
+curl "http://localhost:8080/api/orders?page=0&size=10" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-### 5. Add inventory item
+### 5. Get orders by date range
+
+```bash
+curl "http://localhost:8080/api/orders?startDate=2026-01-01&endDate=2026-03-01" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### 6. Export order summary to Excel
+
+```bash
+curl -OJ "http://localhost:8080/api/orders/export?startDate=2026-01-01&endDate=2026-03-01" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### 7. Add inventory item
 
 ```bash
 curl -X POST http://localhost:8080/api/inventories \
@@ -1038,6 +1672,7 @@ curl -X POST http://localhost:8080/api/inventories \
   -H "Authorization: Bearer $TOKEN" \
   -d '{
     "itemName": "Coffee Beans",
-    "quantity": 500
+    "quantity": 500,
+    "unit": "g"
   }'
 ```

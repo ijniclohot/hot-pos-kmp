@@ -1,18 +1,22 @@
 package com.example.myapplication.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -59,6 +64,15 @@ fun CartScreen(
     onCheckoutSuccess: (String) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+
+    // Show order success toast
+    LaunchedEffect(uiState.orderSuccessMessage) {
+        uiState.orderSuccessMessage?.let { message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            viewModel.clearOrderSuccessMessage()
+        }
+    }
 
     LaunchedEffect(uiState.lastOrderNumber) {
         uiState.lastOrderNumber?.let {
@@ -66,10 +80,15 @@ fun CartScreen(
         }
     }
 
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+    ) {
+        val isTablet = maxWidth > 600.dp
+
+    Column(
+        modifier = Modifier.fillMaxSize()
     ) {
         // Modern header
         Box(
@@ -150,20 +169,67 @@ fun CartScreen(
                     }
                 }
             }
+        } else if (isTablet) {
+            // TABLET LAYOUT: side-by-side cart items + checkout summary
+            Row(
+                modifier = Modifier.weight(1f)
+            ) {
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(0.55f)
+                        .fillMaxHeight()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    items(uiState.cartItems) { cartItem ->
+                        val choiceIds = cartItem.selectedChoices.map { it.choiceId }
+                        CartItemRow(
+                            cartItem = cartItem,
+                            onQuantityChange = { newQuantity ->
+                                viewModel.updateCartItemQuantity(cartItem.product.id, choiceIds, newQuantity)
+                            },
+                            onRemove = {
+                                viewModel.removeFromCart(cartItem.product.id, choiceIds)
+                            }
+                        )
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .weight(0.45f)
+                        .fillMaxHeight(),
+                    shadowElevation = 4.dp,
+                    color = MaterialTheme.colorScheme.surface
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = 8.dp)
+                    ) {
+                        CheckoutSummary(
+                            uiState = uiState,
+                            viewModel = viewModel,
+                            onBackClick = onBackClick
+                        )
+                    }
+                }
+            }
         } else {
+            // PHONE LAYOUT: stacked
             LazyColumn(
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 items(uiState.cartItems) { cartItem ->
+                    val choiceIds = cartItem.selectedChoices.map { it.choiceId }
                     CartItemRow(
                         cartItem = cartItem,
                         onQuantityChange = { newQuantity ->
-                            viewModel.updateCartItemQuantity(cartItem.product.id, newQuantity)
+                            viewModel.updateCartItemQuantity(cartItem.product.id, choiceIds, newQuantity)
                         },
                         onRemove = {
-                            viewModel.removeFromCart(cartItem.product.id)
+                            viewModel.removeFromCart(cartItem.product.id, choiceIds)
                         }
                     )
                 }
@@ -175,6 +241,7 @@ fun CartScreen(
                 onBackClick = onBackClick
             )
         }
+    }
     }
 }
 
@@ -204,13 +271,21 @@ fun CartItemRow(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
+                    if (cartItem.optionsSummary.isNotEmpty()) {
+                        Text(
+                            text = cartItem.optionsSummary,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                    }
                     Spacer(modifier = Modifier.height(4.dp))
                     Surface(
                         shape = RoundedCornerShape(6.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         Text(
-                            text = Formatters.formatPrice(cartItem.product.price) + " / unit",
+                            text = Formatters.formatPrice(cartItem.unitPrice) + " / unit",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)

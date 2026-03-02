@@ -39,5 +39,8 @@ interface OrderDao {
 
     @Query("SELECT * FROM orders WHERE strftime('%Y-%m-%d', createdAt / 1000, 'unixepoch') = :date ORDER BY createdAt DESC")
     fun getOrdersByDate(date: String): Flow<List<OrderEntity>>
+
+    @Query("SELECT * FROM orders WHERE createdAt >= :startMillis AND createdAt <= :endMillis ORDER BY createdAt DESC")
+    fun getOrdersByDateRange(startMillis: Long, endMillis: Long): Flow<List<OrderEntity>>
 }
 
